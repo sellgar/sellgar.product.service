@@ -1,3 +1,4 @@
+import { BrandModel } from '../../brand/brand.model';
 import { ProductModel } from '../product.model';
 import { ProductStatus } from '../product-status.enum';
 import { ProductFieldEntity } from './product-field.entity';
@@ -10,6 +11,7 @@ export class ProductEntity {
   name: string;
   description: string | null;
   brandCode: string;
+  brand: BrandModel;
   status: ProductStatus;
   version: number;
   createdAt: Date;
@@ -30,6 +32,7 @@ export class ProductEntity {
       name: model.name,
       description: model.description,
       brandCode: model.brandCode,
+      brand: model.brand,
       status: model.status,
       version: model.version,
       createdAt: model.createdAt,

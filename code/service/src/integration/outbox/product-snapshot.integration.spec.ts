@@ -74,6 +74,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
     await database.synchronize();
     const manager = database.manager;
     await database.query(`ALTER TABLE "${schema}".product ALTER COLUMN search_vector SET DEFAULT to_tsvector('')`);
+    await database.query(`ALTER TABLE "${schema}".property ALTER COLUMN search_vector SET DEFAULT to_tsvector('')`);
     await manager.insert(BrandModel, { code: 'test-brand', name: 'Test brand' });
     await manager.insert(ProductTypeModel, { uuid: typeUuid, name: 'Test type' });
     await manager.insert(
@@ -169,6 +170,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
     queries.length = 0;
     const product = await snapshots.get(database.manager, productUuid);
     const entity = ProductEntity.fromModel(product);
+    expect(entity.brand).toMatchObject({ code: 'test-brand', name: 'Test brand', images: [] });
     expect(entity.variants.map((variant) => variant.uuid)).toEqual(variantUuids);
     expect(entity.properties.map((field) => field.propertyCode)).toEqual(['product-0', 'product-1', 'product-2']);
     expect(product.properties.every((field) => field.values.map((value) => value.position).join() === '0,1')).toBe(
@@ -338,6 +340,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
       expect(codes(add.mock.calls[0][1].payload.variants[0])).toContain('empty');
 
       const withoutValues = ProductEntity.fromModel(await repository.getByUuid(otherProductUuid, false), false);
+      expect(withoutValues.brand).toMatchObject({ code: 'test-brand', name: 'Test brand', images: [] });
       expect(withoutValues.properties).toEqual([]);
       expect(withoutValues.variants).toEqual([]);
       await expect(repository.getByUuid(randomUUID(), false)).rejects.toThrow('not found');
@@ -388,6 +391,11 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
       await expect(repository.getVariants(productUuid, variantUuids[0])).rejects.toMatchObject({ status: 404 });
       await expect(repository.getVariants(otherProductUuid)).rejects.toMatchObject({ status: 404 });
       const page = await repository.getAll(1);
+      expect(ProductEntity.fromModel(page.items[0]).brand).toMatchObject({
+        code: 'test-brand',
+        name: 'Test brand',
+        images: [],
+      });
       expect(page.items.map((item) => item.uuid)).toEqual([productUuid]);
       expect(page.items[0].variants.map((variant) => variant.uuid)).toEqual(expectedVariants);
       expect(page.meta.nextToken).toBeNull();

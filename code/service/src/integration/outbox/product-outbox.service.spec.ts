@@ -12,6 +12,15 @@ describe(ProductOutboxService.name, () => {
     name: 'Shirt',
     description: null,
     brandCode: 'brand',
+    brand: {
+      code: 'brand',
+      name: 'Brand name',
+      description: null,
+      version: 1,
+      images: [],
+      createdAt: new Date('2026-10-04T10:00:00.000Z'),
+      updatedAt: new Date('2026-10-04T10:00:00.000Z'),
+    },
     status: ProductStatus.ACTIVE,
     version: 4,
     createdAt: new Date('2026-10-04T10:00:00.000Z'),
@@ -42,7 +51,12 @@ describe(ProductOutboxService.name, () => {
       aggregateId: product.uuid,
       aggregateVersion: 4,
       schemaVersion: 3,
-      payload: expect.objectContaining({ uuid: product.uuid, name: 'Shirt', variants: [] }),
+      payload: expect.objectContaining({
+        uuid: product.uuid,
+        name: 'Shirt',
+        variants: [],
+        brand: expect.objectContaining({ code: 'brand', name: 'Brand name' }),
+      }),
     }));
   });
 

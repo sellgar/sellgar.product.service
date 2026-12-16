@@ -522,7 +522,7 @@ export class ProductRepository {
   private async readFilledProperties(manager: EntityManager, uuid: string): Promise<ProductModel> {
     const product = await manager.findOne(ProductModel, {
       where: { uuid, status: Not(ProductStatus.ARCHIVED) },
-      relations: { productType: true },
+      relations: { productType: true, brand: { images: { image: true } } },
       relationLoadStrategy: 'query',
     });
     if (!product) throw new NotFoundException(`Product ${uuid} not found`);
