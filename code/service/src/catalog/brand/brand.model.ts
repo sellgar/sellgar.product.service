@@ -1,4 +1,4 @@
-import { Check, Column, CreateDateColumn, Entity, OneToMany, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, OneToOne, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 import { BrandImageModel } from './brand-image.model';
 
 @Entity('brand')
@@ -16,8 +16,8 @@ export class BrandModel {
   @Column({ type: 'integer', default: 1 })
   version: number;
 
-  @OneToMany(() => BrandImageModel, (link) => link.brand)
-  images: BrandImageModel[];
+  @OneToOne(() => BrandImageModel, (link) => link.brand)
+  image: BrandImageModel | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

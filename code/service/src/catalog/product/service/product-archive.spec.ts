@@ -20,6 +20,7 @@ describe('Catalog archive delivery', () => {
         uuid,
         status: ProductStatus.ARCHIVED,
         version: 2,
+        brand: { code: 'brand', name: 'Brand', image: null },
         productType: { version: 1 },
         variants: [],
       } as unknown as ProductModel;

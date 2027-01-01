@@ -3,13 +3,16 @@ import { StoreCatalogGateway } from '../store/store-catalog.gateway';
 
 import { CursorPagination } from '@sellgar/pagination';
 import { randomUUID } from 'node:crypto';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { OutboxWriter } from '@sellgar/outbox';
 
 import { databaseOptions } from '../../database/database.options';
 import { ProductModel } from '../../catalog/product/product.model';
 import { ProductStatus } from '../../catalog/product/product-status.enum';
 import { VariantModel } from '../../catalog/product/variant.model';
+import { BrandOutboxService } from '../../catalog/brand/service/brand-outbox.service';
+import { BrandRepository } from '../../catalog/brand/repository/brand.repository';
+import { UnitRepository } from '../../catalog/unit/repository/unit.repository';
 import { BrandModel } from '../../catalog/brand/brand.model';
 import { ProductTypeModel } from '../../catalog/product-type/product-type.model';
 import { TypeProductFieldModel } from '../../catalog/product-type/type-product-field.model';
@@ -26,7 +29,6 @@ import { ProductPropertyValueModel } from '../../catalog/product/product-propert
 import { VariantPropertyModel } from '../../catalog/product/variant-property.model';
 import { VariantPropertyValueModel } from '../../catalog/product/variant-property-value.model';
 import { VariantImageModel } from '../../catalog/product/variant-image.model';
-import { ImageModel } from '../../catalog/image/infrastructure/persistence/model/image.model';
 import { ProductEntity } from '../../catalog/product/entity/product.entity';
 import { ProductRepository } from '../../catalog/product/repository/product.repository';
 import { ProductController } from '../../catalog/product/controller/product.controller';
@@ -153,8 +155,14 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
       );
       for (const sortOrder of [1, 0]) {
         const imageUuid = randomUUID();
-        await manager.insert(ImageModel, { uuid: imageUuid, fileName: `${imageUuid}.jpg` });
-        await manager.insert(VariantImageModel, { variantUuid: uuid, imageUuid, sortOrder });
+        await manager.insert(VariantImageModel, {
+          variantUuid: uuid,
+          imageUuid,
+          sortOrder,
+          source: 's3',
+          path: `images/${imageUuid}.jpg`,
+          fileName: `${imageUuid}.jpg`,
+        });
       }
     }
   }, 30000);
@@ -186,7 +194,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
     expect(selectQueries.find((query) => query.includes(`FROM "${schema}"."product"`))).not.toContain('JOIN');
   });
 
-  it('writes all 15 variants to the unchanged integration event in the caller transaction', async () => {
+  it('writes all 15 variants to the owned-image integration event in the caller transaction', async () => {
     const add = jest.fn().mockResolvedValue(undefined);
     const outbox = new ProductOutboxService({ add } as unknown as OutboxWriter, snapshots);
     await database.transaction(async (manager) => {
@@ -196,7 +204,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
         expect.objectContaining({
           aggregateId: productUuid,
           aggregateVersion: 1,
-          schemaVersion: 3,
+          schemaVersion: 4,
           eventType: 'product.updated',
           payload: expect.objectContaining({
             variants: expect.arrayContaining(variantUuids.map((uuid) => expect.objectContaining({ uuid }))),
@@ -344,6 +352,85 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
       expect(withoutValues.properties).toEqual([]);
       expect(withoutValues.variants).toEqual([]);
       await expect(repository.getByUuid(randomUUID(), false)).rejects.toThrow('not found');
+    } finally {
+      await runner.rollbackTransaction();
+      await runner.release();
+    }
+  });
+
+  it('publishes refreshed display data when a shared brand or unit changes', async () => {
+    const runner = database.createQueryRunner();
+    await runner.connect();
+    await runner.startTransaction();
+    try {
+      const manager = runner.manager;
+      const source = {
+        manager,
+        transaction: (callback: (value: EntityManager) => Promise<unknown>) => callback(manager),
+      } as DataSource;
+      const addMany = jest
+        .fn<ReturnType<OutboxWriter['addMany']>, Parameters<OutboxWriter['addMany']>>()
+        .mockResolvedValue(undefined);
+      const outbox = new ProductOutboxService({ addMany } as unknown as OutboxWriter, snapshots);
+      const pagination = new CursorPagination('test-pagination-key-at-least-32-bytes');
+      const brandWriter = { add: jest.fn().mockResolvedValue(undefined) };
+      const brands = new BrandRepository(
+        source,
+        pagination,
+        new BrandOutboxService(brandWriter as unknown as OutboxWriter),
+      );
+      await brands.update('test-brand', 1, 'Updated storefront brand');
+      expect(brandWriter.add).toHaveBeenCalledWith(
+        manager,
+        expect.objectContaining({
+          aggregateType: 'brand',
+          aggregateId: 'test-brand',
+          aggregateVersion: 2,
+          eventType: 'brand.updated',
+          payload: expect.objectContaining({ name: 'Updated storefront brand' }),
+        }),
+      );
+      expect(addMany).not.toHaveBeenCalled();
+      expect((await manager.findOneByOrFail(ProductModel, { uuid: productUuid })).version).toBe(1);
+
+      await manager.insert(UnitModel, { code: 'display-unit', name: 'Length', symbol: 'old' });
+      await manager.insert(PropertyModel, {
+        code: 'display-length',
+        name: 'Length',
+        kind: PropertyKind.DECIMAL,
+        unitCode: 'display-unit',
+      });
+      await manager.insert(TypeProductFieldModel, {
+        typeUuid,
+        propertyCode: 'display-length',
+        propertyKind: PropertyKind.DECIMAL,
+      });
+      await manager.insert(ProductPropertyModel, {
+        productUuid,
+        typeUuid,
+        propertyCode: 'display-length',
+        propertyKind: PropertyKind.DECIMAL,
+      });
+      await manager.insert(ProductPropertyValueModel, {
+        productUuid,
+        typeUuid,
+        propertyCode: 'display-length',
+        propertyKind: PropertyKind.DECIMAL,
+        position: 0,
+        valueDecimal: '0',
+      });
+      const units = new UnitRepository(source, pagination, outbox);
+      await units.update('display-unit', 1, undefined, 'new');
+      const unitEvent = addMany.mock.calls[0][1].find((event) => event.aggregateId === productUuid);
+      expect(unitEvent?.payload).toMatchObject({
+        properties: expect.arrayContaining([
+          expect.objectContaining({
+            propertyCode: 'display-length',
+            property: expect.objectContaining({ unit: expect.objectContaining({ symbol: 'new' }) }),
+          }),
+        ]),
+      });
+      expect(unitEvent?.aggregateVersion).toBe(2);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();

@@ -3,18 +3,21 @@ import { ConflictException, Injectable, NotFoundException } from '@nestjs/common
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, QueryFailedError } from 'typeorm';
 
-import { ImageModel } from '../../image/infrastructure/persistence/model/image.model';
 import { BrandImageModel } from '../brand-image.model';
 import { BrandModel } from '../brand.model';
 import { BrandImageCommand } from '../service/command/brand-image.command';
-import { BrandImageOutboxService } from '../service/brand-image-outbox.service';
+import { BadRequestException } from '@nestjs/common';
+import { validateImageLocation } from '../../../common/image-location';
+import { BrandEntity } from '../brand.entity';
+
+import { BrandOutboxService } from '../service/brand-outbox.service';
 
 @Injectable()
 export class BrandRepository {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
-    private readonly imageOutbox: BrandImageOutboxService,
     private readonly pagination: CursorPagination,
+    private readonly outbox: BrandOutboxService,
   ) {}
 
   async getAll(limit: number, nextToken?: string) {
@@ -31,18 +34,11 @@ export class BrandRepository {
     if (items.length > 0) {
       const links = await this.dataSource.manager.find(BrandImageModel, {
         where: { brandCode: In(items.map((brand) => brand.code)) },
-        relations: { image: true },
-        order: { brandCode: 'ASC', sortOrder: 'ASC', imageUuid: 'ASC' },
       });
-      const imagesByBrand = new Map<string, BrandImageModel[]>();
-      for (const link of links) {
-        const images = imagesByBrand.get(link.brandCode) ?? [];
-        images.push(link);
-        imagesByBrand.set(link.brandCode, images);
-      }
-      for (const brand of items) brand.images = imagesByBrand.get(brand.code) ?? [];
+      const byBrand = new Map(links.map((link) => [link.brandCode, link]));
+      for (const brand of items) brand.image = byBrand.get(brand.code) ?? null;
     }
-    return page;
+    return { ...page, items: items.map(BrandEntity.fromModel) };
   }
 
   getByCode(code: string) {
@@ -53,8 +49,10 @@ export class BrandRepository {
     try {
       return await this.dataSource.transaction(async (manager) => {
         await manager.insert(BrandModel, { code, name, description: description ?? null, version: 1 });
-        if (images !== undefined) await this.replaceImages(manager, code, 1, images);
-        return this.readBrand(manager, code);
+        if (images !== undefined) await this.replaceImages(manager, code, images);
+        const result = await this.readBrand(manager, code);
+        await this.outbox.created(manager, result);
+        return result;
       });
     } catch (error) {
       if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23505') {
@@ -79,48 +77,26 @@ export class BrandRepository {
       brand.description = nextDescription;
       brand.version += 1;
       await manager.save(BrandModel, brand);
-      if (images !== undefined) await this.replaceImages(manager, code, brand.version, images);
-      return this.readBrand(manager, code);
+      if (images !== undefined) await this.replaceImages(manager, code, images);
+      const result = await this.readBrand(manager, code);
+      await this.outbox.updated(manager, result);
+      return result;
     });
   }
 
   private async readBrand(manager: EntityManager, code: string) {
     const brand = await manager.findOne(BrandModel, {
       where: { code },
-      relations: { images: { image: true } },
-      order: { images: { sortOrder: 'ASC', imageUuid: 'ASC' } },
+      relations: { image: true },
     });
     if (!brand) throw new NotFoundException(`Brand ${code} not found`);
-    return brand;
+    return BrandEntity.fromModel(brand);
   }
 
-  private async replaceImages(manager: EntityManager, brandCode: string, version: number, images: BrandImageCommand[]) {
-    if (images.length > 0) {
-      const identifiers = images.map((image) => image.imageUuid.toLowerCase());
-      const knownImages = await manager.find(ImageModel, { where: { uuid: In(identifiers) } });
-      const found = new Set(knownImages.map((image) => image.uuid));
-      if (identifiers.some((uuid) => !found.has(uuid)))
-        throw new NotFoundException('Some selected brand images do not exist');
-    }
-
-    const previousImages = await manager.find(BrandImageModel, { where: { brandCode } });
-    const selected = new Set(images.map((image) => image.imageUuid.toLowerCase()));
-    const removed = previousImages.filter((image) => !selected.has(image.imageUuid)).map((image) => image.imageUuid);
-
+  private async replaceImages(manager: EntityManager, brandCode: string, images: BrandImageCommand[]) {
+    if (images.length > 1) throw new BadRequestException('Brand has at most one image');
+    for (const image of images) validateImageLocation(image);
     await manager.delete(BrandImageModel, { brandCode });
-    if (images.length > 0) {
-      await manager.insert(
-        BrandImageModel,
-        images.map((image, index) => ({
-          brandCode,
-          imageUuid: image.imageUuid,
-          sortOrder: image.sortOrder ?? index,
-        })),
-      );
-    }
-    if (removed.length > 0) {
-      await manager.delete(ImageModel, { uuid: In(removed) });
-      await this.imageOutbox.removed(manager, brandCode, version, removed);
-    }
+    if (images[0]) await manager.insert(BrandImageModel, { ...images[0], brandCode, sortOrder: 0 });
   }
 }

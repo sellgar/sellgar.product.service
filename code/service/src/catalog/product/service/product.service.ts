@@ -184,7 +184,7 @@ export class ProductService {
       const uuid = image.imageUuid.toLowerCase();
       if (uuids.has(uuid)) throw new BadRequestException(`Duplicate variant image ${image.imageUuid}`);
       uuids.add(uuid);
-      return plainToInstance(VariantImageCommand, { imageUuid: uuid, sortOrder: image.sortOrder ?? index });
+      return plainToInstance(VariantImageCommand, { ...image, imageUuid: uuid, sortOrder: image.sortOrder ?? index });
     });
   }
 

@@ -13,6 +13,7 @@ describe('Unit versioned updates', () => {
   const repository = new UnitRepository(
     dataSource as unknown as DataSource,
     new CursorPagination('test-pagination-key-at-least-32-bytes'),
+    { touchByUnit: jest.fn().mockResolvedValue([]) } as never,
   );
 
   beforeEach(() => jest.clearAllMocks());

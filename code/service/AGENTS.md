@@ -34,14 +34,11 @@
   Архивный UUID в обычном чтении даёт NotFound; status=archived не открывает архив.
   Полный catalog.v2.product.getSnapshot предназначен для интеграционного recovery,
   outbox и подготовки разрешённых изменений. В публичные gateway он не выведен.
-- Изображения товара связаны с Variant; Image — проекция файла, не байты/URL.
+- VariantImage хранит собственные source/path/fileName и локальный imageUuid; общей File-проекции нет.
 - Product возвращает `brandCode` для идентификации и вложенный `brand` с данными
   справочника и изображениями. Бренд загружается в списке, карточке (включая
   `withEmptyProperties=false`) и полных снимках; подпись в UI — `brand.name`.
-- Изображение бренда принадлежит бренду. При замене или очистке изображения
-  новые связи, удаление старой проекции и событие `brand.images.removed`
-  записываются одной транзакцией. Payload содержит `imageUuids`; File service
-  удаляет старые объекты асинхронно. Сохранение того же UUID не вызывает удаления.
+- Brand.image — OneToOne к BrandImage с уникальным brand_code. Отдельная запись хранит source/path/fileName. Замена ссылки не удаляет S3 и не публикует cleanup. Variant.images — OneToMany.
 - Required/multiple задаются полем типа; Property определяет вид значения и единицу.
 - Дробные характеристики Product/Variant хранятся в `numeric` без фиксированного
   масштаба. Миграция `UseVariableDecimalScale` приводит старые значения к краткой
@@ -52,7 +49,7 @@
 - Product создается для одного неизменяемого ProductType; смена typeUuid при PATCH не поддерживается.
 - Product разрешено создавать без вариантов. Каждый Variant добавляется отдельным процессом; прежнее атомарное создание с variants сохраняет совместимость. PATCH явный, omission не archive.
 - Полные снимки Product читаются через ProductSnapshotService с relationLoadStrategy query. Не добавлять nested SQL order: он возвращает перемножающие JOIN. Сортировка загруженных коллекций сохраняет прежний контракт.
-- Variant mutations сохраняют полный Product в ответе и product.updated schemaVersion=3; узкие getAll/getByUuid вариантов не заменяют интеграционный снимок.
+- Variant mutations сохраняют полный Product в ответе и product.updated schemaVersion=4; узкие getAll/getByUuid вариантов не заменяют интеграционный снимок.
 - Команды проверяют актуальность сущности и структуры типа; Variant mutations
   не должны обходить проверку версии товарного агрегата.
 - `synchronize: false`; изменения схемы только явными миграциями. Старую БД
@@ -61,9 +58,7 @@
   списков и не вводить удаление используемой опции без нового решения RFC.
 - Общая outbox-инфраструктура принадлежит `../library/sellgar.outbox.library`;
   расширение ее контракта требует согласованной области задачи.
-- Входящие интеграционные события проходят через `InboxModule`; запись inbox и
-  изменение локальной проекции выполняются одной транзакцией. Исходящие события
-  агрегата записываются через `ProductOutboxModule` в его доменной транзакции.
+- File consumer/inbox и catalog.v2.image.* удалены. Собственные события Product пишутся через ProductOutboxModule в доменной транзакции.
 - Проверять реальные бизнес-правила, транзакции, FK и негативные сценарии;
   успешная сборка сама по себе не подтверждает поведение БД.
 
@@ -122,3 +117,15 @@ RMQ consumer. Доменные команды и event-контракты при
 - Это read-only режим: шаблон, admin variant reads, mutations и полные outbox-снимки
   не меняются. Никакой фильтрации свойств в Client gateway и frontend.
 - PostgreSQL-проверка: `PRODUCT_SNAPSHOT_DATABASE_TESTS=1 yarn test --runInBand product-snapshot.integration.spec.ts`.
+
+
+## Данные отображения в Store
+
+Product владеет каталогом; Store строит достаточный для автономного чтения витрины
+снимок из product.created/updated schemaVersion=4. Client storefront не запрашивает
+Product при чтении списка/карточки. Бренд публикует собственные brand.created/updated
+через BrandOutboxService в транзакции изменения бренда. Store применяет их к отдельной
+brand_snapshot, связанной с product_snapshot внешним ключом по brandCode; версии
+товаров при переименовании бренда не меняются. Изменения единицы измерения вызывают
+ProductOutboxService.touchByUnit в той же транзакции. Property/ProductType обновляют
+затронутые товары существующим outbox. Отдельные File-события не возвращаются.

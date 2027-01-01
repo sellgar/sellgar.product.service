@@ -3,16 +3,16 @@ import { DataSource } from 'typeorm';
 
 @Injectable()
 export class HealthService {
-  private readonly consumers = { commands: false, events: false };
+  private readonly consumers = { commands: false };
 
   constructor(private readonly database: DataSource) {}
 
-  setConsumerConnected(consumer: 'commands' | 'events', connected: boolean): void {
+  setConsumerConnected(consumer: 'commands', connected: boolean): void {
     this.consumers[consumer] = connected;
   }
 
   async check(): Promise<{ service: string; status: 'ok' }> {
-    if (!this.consumers.commands || !this.consumers.events) {
+    if (!this.consumers.commands) {
       throw new ServiceUnavailableException('Product RabbitMQ consumers are unavailable');
     }
 

@@ -1,10 +1,10 @@
+import { validateImageLocation } from '../../../common/image-location';
 import { CursorPagination, CursorPage, CursorOrder } from '@sellgar/pagination';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, In, Not, QueryFailedError, SelectQueryBuilder } from 'typeorm';
 
-import { ImageModel } from '../../image/infrastructure/persistence/model/image.model';
 import { ProductTypeModel } from '../../product-type/product-type.model';
 import { ProductTypeFieldLevel } from '../../product-type/product-type-field-level.enum';
 import { CreateProductCommand } from '../service/command/create-product.command';
@@ -159,7 +159,7 @@ export class ProductRepository {
       if (!product) throw new NotFoundException(`Product ${productUuid} not found`);
       const variants = await manager.find(VariantModel, {
         where: { productUuid, status: Not(ProductStatus.ARCHIVED), ...(variantUuid ? { uuid: variantUuid } : {}) },
-        relations: { properties: { values: true }, images: { image: true } },
+        relations: { properties: { values: true }, images: true },
         relationLoadStrategy: 'query',
         order: { uuid: 'ASC' },
       });
@@ -459,13 +459,7 @@ export class ProductRepository {
     variantUuid: string,
     images: VariantImageCommand[],
   ): Promise<void> {
-    if (images.length > 0) {
-      const uuids = images.map((image) => image.imageUuid);
-      const existing = await manager.find(ImageModel, { where: { uuid: In(uuids) } });
-      const known = new Set(existing.map((image) => image.uuid));
-      if (uuids.some((uuid) => !known.has(uuid)))
-        throw new NotFoundException('Some selected variant images do not exist');
-    }
+    for (const image of images) validateImageLocation(image);
     await manager.delete(VariantImageModel, { variantUuid });
     if (images.length > 0) {
       await manager.insert(
@@ -473,6 +467,9 @@ export class ProductRepository {
         images.map((image, index) => ({
           variantUuid,
           imageUuid: image.imageUuid,
+          source: image.source,
+          path: image.path,
+          fileName: image.fileName,
           sortOrder: image.sortOrder ?? index,
         })),
       );
@@ -522,13 +519,13 @@ export class ProductRepository {
   private async readFilledProperties(manager: EntityManager, uuid: string): Promise<ProductModel> {
     const product = await manager.findOne(ProductModel, {
       where: { uuid, status: Not(ProductStatus.ARCHIVED) },
-      relations: { productType: true, brand: { images: { image: true } } },
+      relations: { productType: true, brand: { image: true } },
       relationLoadStrategy: 'query',
     });
     if (!product) throw new NotFoundException(`Product ${uuid} not found`);
     product.variants = await manager.find(VariantModel, {
       where: { productUuid: uuid, status: Not(ProductStatus.ARCHIVED) },
-      relations: { images: { image: true } },
+      relations: { images: true },
       relationLoadStrategy: 'query',
     });
 
@@ -600,7 +597,7 @@ export class ProductRepository {
     });
     const variants = await manager.find(VariantModel, {
       where: { productUuid: In(uuids), status: Not(ProductStatus.ARCHIVED) },
-      relations: { properties: { values: true }, images: { image: true } },
+      relations: { properties: { values: true }, images: true },
       relationLoadStrategy: 'query',
     });
     const byUuid = new Map(

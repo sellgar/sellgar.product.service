@@ -2,7 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { BrandModel } from '../brand/brand.model';
-import { ImageModel } from '../image/infrastructure/persistence/model/image.model';
 import { ProductTypeModule } from '../product-type/product-type.module';
 import { PropertyModule } from '../property/property.module';
 import { ProductTypeModel } from '../product-type/product-type.model';
@@ -40,7 +39,6 @@ import { StoreCatalogModule } from '../../integration/store/store-catalog.module
       TypeProductFieldModel,
       TypeVariantFieldModel,
       BrandModel,
-      ImageModel,
     ]),
   ],
   controllers: [ProductController],

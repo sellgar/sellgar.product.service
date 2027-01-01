@@ -1,6 +1,10 @@
-import { IsInt, IsUUID, Max, Min, ValidateIf } from 'class-validator';
+import { IsIn, IsString, MaxLength, MinLength, IsInt, IsUUID, Max, Min, ValidateIf } from 'class-validator';
 
 export class VariantImageDto {
+  @IsIn(['s3', 'external']) source: 's3' | 'external';
+  @IsString() @MinLength(1) @MaxLength(2048) path: string;
+  @IsString() @MinLength(1) @MaxLength(256) fileName: string;
+
   @IsUUID()
   imageUuid: string;
 

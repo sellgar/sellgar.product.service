@@ -12,17 +12,15 @@ describe('Product readiness', () => {
     health = new HealthService(database as unknown as DataSource);
   });
 
-  it('requires both command and event consumers', async () => {
+  it('requires the command consumer', async () => {
     await expect(health.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
     health.setConsumerConnected('commands', true);
-    await expect(health.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
-    health.setConsumerConnected('events', true);
+
     await expect(health.check()).resolves.toEqual({ service: 'sellgar.product.service', status: 'ok' });
   });
 
-  it.each(['commands', 'events'] as const)('rejects readiness after %s disconnects', async (consumer) => {
+  it.each(['commands'] as const)('rejects readiness after %s disconnects', async (consumer) => {
     health.setConsumerConnected('commands', true);
-    health.setConsumerConnected('events', true);
     health.setConsumerConnected(consumer, false);
 
     await expect(health.check()).rejects.toBeInstanceOf(ServiceUnavailableException);
@@ -30,7 +28,6 @@ describe('Product readiness', () => {
 
   it('rejects readiness when the database cannot be queried', async () => {
     health.setConsumerConnected('commands', true);
-    health.setConsumerConnected('events', true);
     database.query.mockRejectedValue(new Error('Database connection lost'));
 
     await expect(health.check()).rejects.toBeInstanceOf(ServiceUnavailableException);

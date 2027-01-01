@@ -17,9 +17,6 @@ async function bootstrap(): Promise<void> {
     const env = process.env;
     const url = requiredEnvironment(env, 'PRODUCT_AMQP_URL');
     const commandQueue = requiredEnvironment(env, 'PRODUCT_COMMAND_QUEUE');
-    const eventQueue = requiredEnvironment(env, 'PRODUCT_EVENT_QUEUE');
-    if (commandQueue === eventQueue) throw new Error('Command and event queues must be different');
-
     const commands = app.connectMicroservice<MicroserviceOptions>(
       {
         transport: Transport.RMQ,
@@ -27,29 +24,9 @@ async function bootstrap(): Promise<void> {
       },
       { inheritAppConfig: true },
     );
-    const events = app.connectMicroservice<MicroserviceOptions>(
-      {
-        transport: Transport.RMQ,
-        options: {
-          urls: [url],
-          queue: eventQueue,
-          queueOptions: { durable: true },
-          persistent: true,
-          exchange: requiredEnvironment(env, 'PRODUCT_EVENTS_EXCHANGE'),
-          exchangeType: 'topic',
-          wildcards: true,
-          noAck: false,
-        },
-      },
-      { inheritAppConfig: true },
-    );
-
     const health = app.get(HealthService);
     commands.status.subscribe((status) => {
       health.setConsumerConnected('commands', status === 'connected' || status === 'unblocked');
-    });
-    events.status.subscribe((status) => {
-      health.setConsumerConnected('events', status === 'connected' || status === 'unblocked');
     });
 
     const port = Number(env.PORT ?? '8080');

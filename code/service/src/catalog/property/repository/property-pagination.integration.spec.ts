@@ -8,7 +8,6 @@ import { ProductOutboxService } from '../../../integration/outbox/product-outbox
 import { AddProductFullTextSearch1792022400000 } from '../../../database/migrations/AddProductFullTextSearch1792022400000';
 import { AddPropertyFullTextSearch1795813200000 } from '../../../database/migrations/AddPropertyFullTextSearch1795813200000';
 import { NormalizePropertySearch1795861800000 } from '../../../database/migrations/NormalizePropertySearch1795861800000';
-import { ImageModel } from '../../image/infrastructure/persistence/model/image.model';
 import { UnitModel } from '../../unit/unit.model';
 import { PropertyModel } from '../property.model';
 import { PropertySortField } from '../property-sort-field.enum';
@@ -32,7 +31,7 @@ describeDatabase('Property pagination on PostgreSQL', () => {
       username: process.env.PRODUCT_DATABASE_USERNAME,
       password: process.env.PRODUCT_DATABASE_PASSWORD,
       database: process.env.PRODUCT_DATABASE_NAME,
-      entities: [PropertyModel, PropertyOptionModel, PropertyOptionExtraModel, UnitModel, ImageModel],
+      entities: [PropertyModel, PropertyOptionModel, PropertyOptionExtraModel, UnitModel],
       synchronize: false,
     });
     await dataSource.initialize();
@@ -45,9 +44,6 @@ describeDatabase('Property pagination on PostgreSQL', () => {
       code varchar(256) PRIMARY KEY, name varchar(256), symbol varchar(256), description text,
       version integer DEFAULT 1, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
     )`);
-    await runner.query(`CREATE TABLE image (
-      uuid uuid PRIMARY KEY, file_name text, version integer DEFAULT 1
-    )`);
     await runner.query(`CREATE TABLE property (
       code varchar(256) COLLATE "C" PRIMARY KEY, name varchar(256) COLLATE "C", description text COLLATE "C", kind text,
       unit_code varchar(256), version integer DEFAULT 1,
@@ -59,7 +55,7 @@ describeDatabase('Property pagination on PostgreSQL', () => {
     )`);
     await runner.query(`CREATE TABLE property_option_extra (
       property_code varchar(256), option_code varchar(256), type text, sort_order integer,
-      text_display text, value_text text, value_color varchar(9), image_uuid uuid,
+      text_display text, value_text text, value_color varchar(9), image_source text, image_path text,
       PRIMARY KEY (property_code, option_code, type, sort_order)
     )`);
     await runner.query('CREATE TABLE brand (code text PRIMARY KEY, name text NOT NULL)');

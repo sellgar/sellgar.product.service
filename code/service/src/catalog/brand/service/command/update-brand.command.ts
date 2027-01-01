@@ -10,6 +10,7 @@ import {
   Min,
   MinLength,
   ValidateNested,
+  ArrayMaxSize,
 } from 'class-validator';
 
 import { BrandImageCommand } from './brand-image.command';
@@ -36,6 +37,7 @@ export class UpdateBrandCommand {
   readonly description?: string | null;
 
   @IsOptional()
+  @ArrayMaxSize(1)
   @IsArray()
   @ArrayUnique((image: BrandImageCommand) => image.imageUuid.toLowerCase())
   @ValidateNested({ each: true })

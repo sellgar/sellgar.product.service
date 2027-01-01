@@ -1,8 +1,10 @@
-import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
-import { ImageModel } from '../image/infrastructure/persistence/model/image.model';
+import { Check, Column, Entity, Index, JoinColumn, OneToOne, PrimaryColumn } from 'typeorm';
 import { BrandModel } from './brand.model';
 
 @Entity('brand_image')
+@Index('brand_image_owner_uq', ['brandCode'], { unique: true })
+@Check('brand_image_source_ck', "source IN ('s3','external')")
+@Check('brand_image_path_ck', 'length(path)>0')
 @Check('brand_image_sort_order_nonnegative', 'sort_order >= 0')
 export class BrandImageModel {
   @PrimaryColumn({ name: 'brand_code', type: 'varchar', length: 256 })
@@ -11,14 +13,14 @@ export class BrandImageModel {
   @PrimaryColumn({ name: 'image_uuid', type: 'uuid' })
   imageUuid: string;
 
+  @Column({ type: 'text' }) source: 's3' | 'external';
+  @Column({ type: 'text' }) path: string;
+  @Column({ name: 'file_name', type: 'varchar', length: 256 }) fileName: string;
+
   @Column({ name: 'sort_order', type: 'integer', default: 0 })
   sortOrder: number;
 
-  @ManyToOne(() => BrandModel, (brand) => brand.images, { onDelete: 'RESTRICT' })
+  @OneToOne(() => BrandModel, (brand) => brand.image, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'brand_code', referencedColumnName: 'code', foreignKeyConstraintName: 'brand_image_brand_fk' })
   brand: BrandModel;
-
-  @ManyToOne(() => ImageModel, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'image_uuid', referencedColumnName: 'uuid', foreignKeyConstraintName: 'brand_image_image_fk' })
-  image: ImageModel;
 }

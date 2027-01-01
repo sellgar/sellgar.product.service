@@ -1,3 +1,4 @@
+import { validateImageLocation } from '../../../common/image-location';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 
@@ -90,7 +91,12 @@ export class PropertyService {
   private normalizeExtra(extra: PropertyOptionExtraCommand, defaultOrder: number): PropertyOptionExtraCommand {
     const sortOrder = extra.sortOrder ?? defaultOrder;
     if (extra.type === PropertyOptionExtraKind.TEXT) {
-      if (extra.valueText === undefined || extra.valueColor !== undefined || extra.imageUuid !== undefined) {
+      if (
+        extra.valueText === undefined ||
+        extra.valueColor !== undefined ||
+        extra.imagePath !== undefined ||
+        extra.imageSource !== undefined
+      ) {
         throw new BadRequestException('TEXT option extra requires only valueText');
       }
       return plainToInstance(PropertyOptionExtraCommand, {
@@ -104,7 +110,8 @@ export class PropertyService {
       if (
         extra.valueColor === undefined ||
         extra.valueText !== undefined ||
-        extra.imageUuid !== undefined ||
+        extra.imagePath !== undefined ||
+        extra.imageSource !== undefined ||
         extra.textDisplay !== undefined
       ) {
         throw new BadRequestException('COLOR option extra requires only valueColor');
@@ -117,17 +124,20 @@ export class PropertyService {
     }
     if (extra.type === PropertyOptionExtraKind.IMAGE) {
       if (
-        extra.imageUuid === undefined ||
+        extra.imagePath === undefined ||
         extra.valueText !== undefined ||
         extra.valueColor !== undefined ||
         extra.textDisplay !== undefined
       ) {
-        throw new BadRequestException('IMAGE option extra requires only imageUuid');
+        throw new BadRequestException('IMAGE option extra requires imageSource and imagePath');
       }
+      const source = extra.imageSource ?? (/^https?:\/\//i.test(extra.imagePath) ? 'external' : 's3');
+      validateImageLocation({ source, path: extra.imagePath });
       return plainToInstance(PropertyOptionExtraCommand, {
         type: extra.type,
         sortOrder,
-        imageUuid: extra.imageUuid.toLowerCase(),
+        imageSource: source,
+        imagePath: extra.imagePath,
       });
     }
     throw new BadRequestException('Unsupported option extra type');

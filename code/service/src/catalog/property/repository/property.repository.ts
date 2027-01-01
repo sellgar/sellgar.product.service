@@ -239,7 +239,8 @@ export class PropertyRepository {
         textDisplay: extra.textDisplay ?? null,
         valueText: extra.valueText ?? null,
         valueColor: extra.valueColor ?? null,
-        imageUuid: extra.imageUuid ?? null,
+        imageSource: extra.imageSource ?? null,
+        imagePath: extra.imagePath ?? null,
       })),
     );
   }
@@ -254,14 +255,16 @@ export class PropertyRepository {
       textDisplay?: PropertyOptionExtraModel['textDisplay'];
       valueText?: string | null;
       valueColor?: string | null;
-      imageUuid?: string | null;
+      imageSource?: 's3' | 'external' | null;
+      imagePath?: string | null;
     }) => ({
       type: extra.type,
       sortOrder: extra.sortOrder,
       textDisplay: extra.textDisplay ?? null,
       valueText: extra.valueText ?? null,
       valueColor: extra.valueColor ?? null,
-      imageUuid: extra.imageUuid ?? null,
+      imageSource: extra.imageSource ?? null,
+      imagePath: extra.imagePath ?? null,
     });
     return (
       JSON.stringify(current.map(normalize).sort(this.compareExtras)) ===

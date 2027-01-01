@@ -11,7 +11,15 @@ describe(BrandCommandMapper.name, () => {
     const command = await mapper.toCreateCommand({
       code: 'brand',
       name: 'Brand',
-      images: [{ imageUuid: '11111111-1111-4111-8111-111111111111', sortOrder: 2 }],
+      images: [
+        {
+          imageUuid: '11111111-1111-4111-8111-111111111111',
+          source: 's3',
+          path: 'images/brand.webp',
+          fileName: 'brand.webp',
+          sortOrder: 2,
+        },
+      ],
     } as CreateBrandDto);
 
     expect(command.images?.[0]).toBeInstanceOf(BrandImageCommand);

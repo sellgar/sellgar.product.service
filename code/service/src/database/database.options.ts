@@ -3,7 +3,6 @@ import { DataSourceOptions } from 'typeorm';
 
 import { BrandModel } from '../catalog/brand/brand.model';
 import { BrandImageModel } from '../catalog/brand/brand-image.model';
-import { ImageModel } from '../catalog/image/infrastructure/persistence/model/image.model';
 import { UnitModel } from '../catalog/unit/unit.model';
 import { PropertyModel } from '../catalog/property/property.model';
 import { PropertyOptionModel } from '../catalog/property/property-option.model';
@@ -19,7 +18,6 @@ import { VariantPropertyModel } from '../catalog/product/variant-property.model'
 import { VariantPropertyValueModel } from '../catalog/product/variant-property-value.model';
 import { VariantImageModel } from '../catalog/product/variant-image.model';
 import { OutboxEventModel } from '@sellgar/outbox';
-import { InboxEventModel } from '../integration/inbox/inbox-event.model';
 
 export function databaseOptions(env: NodeJS.ProcessEnv): DataSourceOptions {
   const database = requiredEnvironment(env, 'PRODUCT_DATABASE_NAME');
@@ -39,7 +37,6 @@ export function databaseOptions(env: NodeJS.ProcessEnv): DataSourceOptions {
       UnitModel,
       BrandModel,
       BrandImageModel,
-      ImageModel,
       PropertyModel,
       PropertyOptionModel,
       PropertyOptionExtraModel,
@@ -54,7 +51,6 @@ export function databaseOptions(env: NodeJS.ProcessEnv): DataSourceOptions {
       VariantPropertyValueModel,
       VariantImageModel,
       OutboxEventModel,
-      InboxEventModel,
     ],
     migrations: [join(__dirname, 'migrations', '*{.ts,.js}')],
     synchronize: false,

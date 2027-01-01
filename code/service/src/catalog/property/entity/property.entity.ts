@@ -36,7 +36,8 @@ export class PropertyEntity {
           textDisplay: extra.textDisplay,
           valueText: extra.valueText,
           valueColor: extra.valueColor,
-          imageUuid: extra.imageUuid,
+          imageSource: extra.imageSource,
+          imagePath: extra.imagePath,
         })),
       })),
     };

@@ -1,6 +1,10 @@
-import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
+import { IsIn, IsString, MaxLength, MinLength, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 
 export class BrandImageCommand {
+  @IsIn(['s3', 'external']) source: 's3' | 'external';
+  @IsString() @MinLength(1) @MaxLength(2048) path: string;
+  @IsString() @MinLength(1) @MaxLength(256) fileName: string;
+
   @IsUUID()
   readonly imageUuid: string;
 

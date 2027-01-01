@@ -22,7 +22,7 @@ export class ProductSnapshotService {
       where: { uuid: In(uuids) },
       relations: {
         ...PRODUCT_READ_RELATIONS,
-        variants: { properties: { values: true }, images: { image: true } },
+        variants: { properties: { values: true }, images: true },
       },
       relationLoadStrategy: 'query',
     });

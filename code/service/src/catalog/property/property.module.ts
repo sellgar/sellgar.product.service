@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { ImageModel } from '../image/infrastructure/persistence/model/image.model';
 import { UnitModel } from '../unit/unit.model';
 import { PropertyController } from './controller/property.controller';
 import { PropertyCommandMapper } from './controller/mapper/property-command.mapper';
@@ -12,9 +11,7 @@ import { PropertyRepository } from './repository/property.repository';
 import { PropertyService } from './service/property.service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([PropertyModel, PropertyOptionModel, PropertyOptionExtraModel, UnitModel, ImageModel]),
-  ],
+  imports: [TypeOrmModule.forFeature([PropertyModel, PropertyOptionModel, PropertyOptionExtraModel, UnitModel])],
   controllers: [PropertyController],
   providers: [PropertyCommandMapper, PropertyRepository, PropertyService],
   exports: [PropertyService, PropertyRepository, TypeOrmModule],

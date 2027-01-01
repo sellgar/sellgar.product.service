@@ -9,6 +9,7 @@ import {
   MinLength,
   ValidateIf,
   ValidateNested,
+  ArrayMaxSize,
 } from 'class-validator';
 
 import { trimString } from '../../../../common/transformer/trim-string.transformer';
@@ -27,6 +28,7 @@ export class CreateBrandDto extends BrandCodeDto {
   description?: string | null;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)
+  @ArrayMaxSize(1)
   @IsArray()
   @ArrayUnique((image: BrandImageDto) => image.imageUuid.toLowerCase())
   @ValidateNested({ each: true })

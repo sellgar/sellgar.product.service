@@ -5,11 +5,14 @@ import { DataSource, QueryFailedError } from 'typeorm';
 
 import { UnitModel } from '../unit.model';
 
+import { ProductOutboxService } from '../../../integration/outbox/product-outbox.service';
+
 @Injectable()
 export class UnitRepository {
   constructor(
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly pagination: CursorPagination,
+    private readonly outbox: ProductOutboxService,
   ) {}
 
   async getAll(limit: number, nextToken?: string) {
@@ -56,7 +59,9 @@ export class UnitRepository {
       unit.symbol = nextSymbol;
       unit.description = nextDescription;
       unit.version += 1;
-      return manager.save(UnitModel, unit);
+      await manager.save(UnitModel, unit);
+      await this.outbox.touchByUnit(manager, code);
+      return unit;
     });
   }
 }

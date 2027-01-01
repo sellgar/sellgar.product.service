@@ -1,17 +1,17 @@
 import { Check, Column, Entity, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 
-import { ImageModel } from '../image/infrastructure/persistence/model/image.model';
 import { PropertyOptionExtraKind } from './property-option-extra-kind.enum';
 import { PropertyOptionTextDisplay } from './property-option-text-display.enum';
 import { PropertyOptionModel } from './property-option.model';
 
 @Entity('property_option_extra')
+@Check('property_option_extra_image_source_ck', "image_source IS NULL OR image_source IN ('s3','external')")
 @Check('property_option_extra_sort_order_nonnegative', 'sort_order >= 0')
 @Check(
   'property_option_extra_value_shape',
-  `(type = 'TEXT' AND value_text IS NOT NULL AND text_display IS NOT NULL AND value_color IS NULL AND image_uuid IS NULL)
-   OR (type = 'COLOR' AND value_text IS NULL AND text_display IS NULL AND value_color IS NOT NULL AND image_uuid IS NULL)
-   OR (type = 'IMAGE' AND value_text IS NULL AND text_display IS NULL AND value_color IS NULL AND image_uuid IS NOT NULL)`,
+  `(type = 'TEXT' AND value_text IS NOT NULL AND text_display IS NOT NULL AND value_color IS NULL AND image_path IS NULL AND image_source IS NULL)
+   OR (type = 'COLOR' AND value_text IS NULL AND text_display IS NULL AND value_color IS NOT NULL AND image_path IS NULL AND image_source IS NULL)
+   OR (type = 'IMAGE' AND value_text IS NULL AND text_display IS NULL AND value_color IS NULL AND image_path IS NOT NULL AND length(image_path)>0 AND image_source IS NOT NULL)`,
 )
 export class PropertyOptionExtraModel {
   @PrimaryColumn({ name: 'property_code', type: 'varchar', length: 256 })
@@ -41,8 +41,8 @@ export class PropertyOptionExtraModel {
   @Column({ name: 'value_color', type: 'varchar', length: 9, nullable: true })
   valueColor: string | null;
 
-  @Column({ name: 'image_uuid', type: 'uuid', nullable: true })
-  imageUuid: string | null;
+  @Column({ name: 'image_source', type: 'text', nullable: true }) imageSource: 's3' | 'external' | null;
+  @Column({ name: 'image_path', type: 'text', nullable: true }) imagePath: string | null;
 
   @ManyToOne(() => PropertyOptionModel, (option) => option.extras, { onDelete: 'CASCADE' })
   @JoinColumn([
@@ -54,12 +54,4 @@ export class PropertyOptionExtraModel {
     { name: 'option_code', referencedColumnName: 'code' },
   ])
   option: PropertyOptionModel;
-
-  @ManyToOne(() => ImageModel, { nullable: true, onDelete: 'RESTRICT' })
-  @JoinColumn({
-    name: 'image_uuid',
-    referencedColumnName: 'uuid',
-    foreignKeyConstraintName: 'property_option_extra_image_fk',
-  })
-  image: ImageModel | null;
 }
