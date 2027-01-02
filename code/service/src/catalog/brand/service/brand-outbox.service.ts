@@ -15,9 +15,6 @@ export class BrandOutboxService {
   }
   private write(manager: EntityManager, eventType: string, brand: ReturnType<typeof BrandEntity.fromModel>) {
     return this.writer.add(manager, {
-      aggregateType: 'brand',
-      aggregateId: brand.code,
-      aggregateVersion: brand.version,
       eventType,
       schemaVersion: 1,
       payload: instanceToPlain(brand),

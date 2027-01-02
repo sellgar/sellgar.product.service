@@ -29,7 +29,7 @@ describe(ProductOutboxService.name, () => {
     variants: [],
     productType: { version: 2, productFields: [], variantFields: [] },
   };
-  const writer = { add: jest.fn(), addMany: jest.fn() };
+  const writer = { add: jest.fn() };
   const snapshots = { get: jest.fn(), getMany: jest.fn() };
   const service = new ProductOutboxService(
     writer as unknown as OutboxWriter,
@@ -42,7 +42,6 @@ describe(ProductOutboxService.name, () => {
     snapshots.get.mockResolvedValue(product);
     snapshots.getMany.mockResolvedValue([product]);
     writer.add.mockResolvedValue(undefined);
-    writer.addMany.mockResolvedValue(undefined);
   });
 
   it('writes the complete product snapshot with the UUID and current version', async () => {
@@ -52,12 +51,10 @@ describe(ProductOutboxService.name, () => {
       manager,
       expect.objectContaining({
         eventType: 'product.created',
-        aggregateType: 'product',
-        aggregateId: product.uuid,
-        aggregateVersion: 4,
         schemaVersion: 4,
         payload: expect.objectContaining({
           uuid: product.uuid,
+          version: 4,
           name: 'Shirt',
           variants: [],
           brand: expect.objectContaining({ code: 'brand', name: 'Brand name' }),
@@ -79,12 +76,12 @@ describe(ProductOutboxService.name, () => {
       },
     );
     expect(snapshots.getMany).toHaveBeenCalledWith(manager, [product.uuid]);
-    expect(writer.addMany).toHaveBeenCalledWith(manager, [
+    expect(writer.add).toHaveBeenCalledWith(
+      manager,
       expect.objectContaining({
         eventType: 'product.updated',
-        aggregateId: product.uuid,
-        aggregateVersion: 4,
+        payload: expect.objectContaining({ uuid: product.uuid, version: 4 }),
       }),
-    ]);
+    );
   });
 });

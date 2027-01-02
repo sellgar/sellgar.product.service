@@ -75,10 +75,7 @@ export class ProductOutboxService {
     if (uuids.length === 0) return [];
     await manager.update(ProductModel, { uuid: In(uuids) }, { version: () => 'version + 1' });
     const products = await this.snapshots.getMany(manager, uuids);
-    await this.writer.addMany(
-      manager,
-      products.map((product) => this.event('product.updated', product)),
-    );
+    for (const product of products) await this.writer.add(manager, this.event('product.updated', product));
     return products;
   }
 
@@ -89,9 +86,6 @@ export class ProductOutboxService {
   private event(eventType: ProductEventType, product: ProductModel) {
     return {
       eventType,
-      aggregateType: 'product',
-      aggregateId: product.uuid,
-      aggregateVersion: product.version,
       schemaVersion: 4,
       payload: instanceToPlain(ProductEntity.fromModel(product)) as Record<string, unknown>,
     };

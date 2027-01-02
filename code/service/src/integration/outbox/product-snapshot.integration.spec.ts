@@ -368,10 +368,10 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
         manager,
         transaction: (callback: (value: EntityManager) => Promise<unknown>) => callback(manager),
       } as DataSource;
-      const addMany = jest
-        .fn<ReturnType<OutboxWriter['addMany']>, Parameters<OutboxWriter['addMany']>>()
-        .mockResolvedValue(undefined);
-      const outbox = new ProductOutboxService({ addMany } as unknown as OutboxWriter, snapshots);
+      const add = jest
+        .fn<ReturnType<OutboxWriter['add']>, Parameters<OutboxWriter['add']>>()
+        .mockResolvedValue('test-event-id');
+      const outbox = new ProductOutboxService({ add } as unknown as OutboxWriter, snapshots);
       const pagination = new CursorPagination('test-pagination-key-at-least-32-bytes');
       const brandWriter = { add: jest.fn().mockResolvedValue(undefined) };
       const brands = new BrandRepository(
@@ -383,14 +383,11 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
       expect(brandWriter.add).toHaveBeenCalledWith(
         manager,
         expect.objectContaining({
-          aggregateType: 'brand',
-          aggregateId: 'test-brand',
-          aggregateVersion: 2,
           eventType: 'brand.updated',
-          payload: expect.objectContaining({ name: 'Updated storefront brand' }),
+          payload: expect.objectContaining({ code: 'test-brand', version: 2, name: 'Updated storefront brand' }),
         }),
       );
-      expect(addMany).not.toHaveBeenCalled();
+      expect(add).not.toHaveBeenCalled();
       expect((await manager.findOneByOrFail(ProductModel, { uuid: productUuid })).version).toBe(1);
 
       await manager.insert(UnitModel, { code: 'display-unit', name: 'Length', symbol: 'old' });
@@ -421,7 +418,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
       });
       const units = new UnitRepository(source, pagination, outbox);
       await units.update('display-unit', 1, undefined, 'new');
-      const unitEvent = addMany.mock.calls[0][1].find((event) => event.aggregateId === productUuid);
+      const unitEvent = add.mock.calls.map(([, event]) => event).find((event) => event.payload.uuid === productUuid);
       expect(unitEvent?.payload).toMatchObject({
         properties: expect.arrayContaining([
           expect.objectContaining({
@@ -430,7 +427,7 @@ describeDatabase('Product snapshots with multiple collections on PostgreSQL', ()
           }),
         ]),
       });
-      expect(unitEvent?.aggregateVersion).toBe(2);
+      expect(unitEvent?.payload.version).toBe(2);
     } finally {
       await runner.rollbackTransaction();
       await runner.release();
